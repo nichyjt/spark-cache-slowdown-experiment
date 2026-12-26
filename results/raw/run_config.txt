@@ -1,0 +1,9 @@
+data_dir=/workspace/data/events.parquet
+num_rows=600000
+num_cols=50
+ram_xmx=4g
+evict_xmx=1280m
+spark_master=local[4]
+force_regen=0
+asprof_dir=/opt/async-profiler
+java_version=openjdk version "17.0.15" 2025-04-15

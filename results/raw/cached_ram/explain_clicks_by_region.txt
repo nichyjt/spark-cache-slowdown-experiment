@@ -1,0 +1,55 @@
+== Parsed Logical Plan ==
+'Sort ['region ASC NULLS FIRST], true
++- Aggregate [region#3], [region#3, count(1) AS count#358L]
+   +- Project [region#3, user_id#2L, payload_00#6]
+      +- Filter (event_type#1 = click)
+         +- Relation [event_id#0L,event_type#1,user_id#2L,region#3,amount#4,event_ts#5L,payload_00#6,payload_01#7,payload_02#8,payload_03#9,payload_04#10,payload_05#11,payload_06#12,payload_07#13,payload_08#14,payload_09#15,payload_10#16,payload_11#17,payload_12#18,payload_13#19,payload_14#20,payload_15#21,payload_16#22,payload_17#23,... 26 more fields] parquet
+
+== Analyzed Logical Plan ==
+region: string, count: bigint
+Sort [region#3 ASC NULLS FIRST], true
++- Aggregate [region#3], [region#3, count(1) AS count#358L]
+   +- Project [region#3, user_id#2L, payload_00#6]
+      +- Filter (event_type#1 = click)
+         +- Relation [event_id#0L,event_type#1,user_id#2L,region#3,amount#4,event_ts#5L,payload_00#6,payload_01#7,payload_02#8,payload_03#9,payload_04#10,payload_05#11,payload_06#12,payload_07#13,payload_08#14,payload_09#15,payload_10#16,payload_11#17,payload_12#18,payload_13#19,payload_14#20,payload_15#21,payload_16#22,payload_17#23,... 26 more fields] parquet
+
+== Optimized Logical Plan ==
+Sort [region#3 ASC NULLS FIRST], true
++- Aggregate [region#3], [region#3, count(1) AS count#358L]
+   +- Project [region#3]
+      +- Filter (isnotnull(event_type#1) AND (event_type#1 = click))
+         +- InMemoryRelation [event_id#0L, event_type#1, user_id#2L, region#3, amount#4, event_ts#5L, payload_00#6, payload_01#7, payload_02#8, payload_03#9, payload_04#10, payload_05#11, payload_06#12, payload_07#13, payload_08#14, payload_09#15, payload_10#16, payload_11#17, payload_12#18, payload_13#19, payload_14#20, payload_15#21, payload_16#22, payload_17#23, ... 26 more fields], StorageLevel(memory, deserialized, 1 replicas)
+               +- *(1) ColumnarToRow
+                  +- FileScan parquet [event_id#0L,event_type#1,user_id#2L,region#3,amount#4,event_ts#5L,payload_00#6,payload_01#7,payload_02#8,payload_03#9,payload_04#10,payload_05#11,payload_06#12,payload_07#13,payload_08#14,payload_09#15,payload_10#16,payload_11#17,payload_12#18,payload_13#19,payload_14#20,payload_15#21,payload_16#22,payload_17#23,... 26 more fields] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/workspace/data/events.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<event_id:bigint,event_type:string,user_id:bigint,region:string,amount:double,event_ts:bigi...
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=true
++- == Final Plan ==
+   *(3) Sort [region#3 ASC NULLS FIRST], true, 0
+   +- AQEShuffleRead coalesced
+      +- ShuffleQueryStage 2
+         +- Exchange rangepartitioning(region#3 ASC NULLS FIRST, 8), ENSURE_REQUIREMENTS, [plan_id=113]
+            +- *(2) HashAggregate(keys=[region#3], functions=[count(1)], output=[region#3, count#358L])
+               +- AQEShuffleRead coalesced
+                  +- ShuffleQueryStage 1
+                     +- Exchange hashpartitioning(region#3, 8), ENSURE_REQUIREMENTS, [plan_id=83]
+                        +- *(1) HashAggregate(keys=[region#3], functions=[partial_count(1)], output=[region#3, count#1112L])
+                           +- *(1) Project [region#3]
+                              +- *(1) Filter (isnotnull(event_type#1) AND (event_type#1 = click))
+                                 +- TableCacheQueryStage 0
+                                    +- InMemoryTableScan [event_type#1, region#3], [isnotnull(event_type#1), (event_type#1 = click)]
+                                          +- InMemoryRelation [event_id#0L, event_type#1, user_id#2L, region#3, amount#4, event_ts#5L, payload_00#6, payload_01#7, payload_02#8, payload_03#9, payload_04#10, payload_05#11, payload_06#12, payload_07#13, payload_08#14, payload_09#15, payload_10#16, payload_11#17, payload_12#18, payload_13#19, payload_14#20, payload_15#21, payload_16#22, payload_17#23, ... 26 more fields], StorageLevel(memory, deserialized, 1 replicas)
+                                                +- *(1) ColumnarToRow
+                                                   +- FileScan parquet [event_id#0L,event_type#1,user_id#2L,region#3,amount#4,event_ts#5L,payload_00#6,payload_01#7,payload_02#8,payload_03#9,payload_04#10,payload_05#11,payload_06#12,payload_07#13,payload_08#14,payload_09#15,payload_10#16,payload_11#17,payload_12#18,payload_13#19,payload_14#20,payload_15#21,payload_16#22,payload_17#23,... 26 more fields] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/workspace/data/events.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<event_id:bigint,event_type:string,user_id:bigint,region:string,amount:double,event_ts:bigi...
++- == Initial Plan ==
+   Sort [region#3 ASC NULLS FIRST], true, 0
+   +- Exchange rangepartitioning(region#3 ASC NULLS FIRST, 8), ENSURE_REQUIREMENTS, [plan_id=29]
+      +- HashAggregate(keys=[region#3], functions=[count(1)], output=[region#3, count#358L])
+         +- Exchange hashpartitioning(region#3, 8), ENSURE_REQUIREMENTS, [plan_id=26]
+            +- HashAggregate(keys=[region#3], functions=[partial_count(1)], output=[region#3, count#1112L])
+               +- Project [region#3]
+                  +- Filter (isnotnull(event_type#1) AND (event_type#1 = click))
+                     +- InMemoryTableScan [event_type#1, region#3], [isnotnull(event_type#1), (event_type#1 = click)]
+                           +- InMemoryRelation [event_id#0L, event_type#1, user_id#2L, region#3, amount#4, event_ts#5L, payload_00#6, payload_01#7, payload_02#8, payload_03#9, payload_04#10, payload_05#11, payload_06#12, payload_07#13, payload_08#14, payload_09#15, payload_10#16, payload_11#17, payload_12#18, payload_13#19, payload_14#20, payload_15#21, payload_16#22, payload_17#23, ... 26 more fields], StorageLevel(memory, deserialized, 1 replicas)
+                                 +- *(1) ColumnarToRow
+                                    +- FileScan parquet [event_id#0L,event_type#1,user_id#2L,region#3,amount#4,event_ts#5L,payload_00#6,payload_01#7,payload_02#8,payload_03#9,payload_04#10,payload_05#11,payload_06#12,payload_07#13,payload_08#14,payload_09#15,payload_10#16,payload_11#17,payload_12#18,payload_13#19,payload_14#20,payload_15#21,payload_16#22,payload_17#23,... 26 more fields] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/workspace/data/events.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<event_id:bigint,event_type:string,user_id:bigint,region:string,amount:double,event_ts:bigi...

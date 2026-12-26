@@ -1,0 +1,21 @@
+{
+  "scenario" : "cached_evict",
+  "autoCache" : true,
+  "storageLevel" : "MEMORY_ONLY",
+  "totalWallTimeMs" : 16835.53,
+  "children" : {
+    "clicks_by_region" : 9280.01,
+    "revenue_by_region" : 3048.07,
+    "refunds_by_user" : 3031.36
+  },
+  "sparkConfig" : {
+    "spark.master" : "local[4]",
+    "spark.sql.shuffle.partitions" : "8",
+    "spark.sql.parquet.filterPushdown" : "true",
+    "spark.sql.adaptive.enabled" : "true",
+    "spark.memory.fraction" : "0.30",
+    "spark.memory.storageFraction" : "0.30",
+    "jvmMaxMemoryBytes" : 1342177280,
+    "javaVersion" : "17.0.15"
+  }
+}

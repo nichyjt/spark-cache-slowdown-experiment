@@ -1,0 +1,5 @@
+event=cpu
+alloc=512k
+reason=perf_events probe succeeded
+converter=jfrconv
+diff_generator=generate_report.py (from .collapsed stacks)

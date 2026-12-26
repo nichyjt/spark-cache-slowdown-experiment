@@ -1,0 +1,223 @@
+{
+  "scenario" : "cached_evict",
+  "children" : {
+    "clicks_by_region" : [ {
+      "region" : "region_0",
+      "count" : 1221
+    }, {
+      "region" : "region_1",
+      "count" : 1250
+    }, {
+      "region" : "region_2",
+      "count" : 1274
+    }, {
+      "region" : "region_3",
+      "count" : 1167
+    }, {
+      "region" : "region_4",
+      "count" : 1177
+    }, {
+      "region" : "region_5",
+      "count" : 1219
+    }, {
+      "region" : "region_6",
+      "count" : 1149
+    }, {
+      "region" : "region_7",
+      "count" : 1191
+    }, {
+      "region" : "region_8",
+      "count" : 1140
+    }, {
+      "region" : "region_9",
+      "count" : 1212
+    } ],
+    "revenue_by_region" : [ {
+      "region" : "region_0",
+      "total_amount" : 59762.17
+    }, {
+      "region" : "region_1",
+      "total_amount" : 62233.98
+    }, {
+      "region" : "region_2",
+      "total_amount" : 60217.25
+    }, {
+      "region" : "region_3",
+      "total_amount" : 58183.38
+    }, {
+      "region" : "region_4",
+      "total_amount" : 59622.31
+    }, {
+      "region" : "region_5",
+      "total_amount" : 62941.96
+    }, {
+      "region" : "region_6",
+      "total_amount" : 58051.91
+    }, {
+      "region" : "region_7",
+      "total_amount" : 63641.19
+    }, {
+      "region" : "region_8",
+      "total_amount" : 57958.12
+    }, {
+      "region" : "region_9",
+      "total_amount" : 59700.52
+    } ],
+    "refunds_by_user" : {
+      "rowCount" : 5815,
+      "sumOfCounts" : 6000,
+      "sha256" : "34aa4fdf227175ace688f364d4844b464c3beb987985aa8443cf55b071d48178",
+      "top50Rows" : [ {
+        "user_id" : 36321,
+        "count" : 3
+      }, {
+        "user_id" : 758,
+        "count" : 2
+      }, {
+        "user_id" : 1854,
+        "count" : 2
+      }, {
+        "user_id" : 1882,
+        "count" : 2
+      }, {
+        "user_id" : 2140,
+        "count" : 2
+      }, {
+        "user_id" : 3668,
+        "count" : 2
+      }, {
+        "user_id" : 4117,
+        "count" : 2
+      }, {
+        "user_id" : 4468,
+        "count" : 2
+      }, {
+        "user_id" : 5573,
+        "count" : 2
+      }, {
+        "user_id" : 6037,
+        "count" : 2
+      }, {
+        "user_id" : 6079,
+        "count" : 2
+      }, {
+        "user_id" : 6719,
+        "count" : 2
+      }, {
+        "user_id" : 7494,
+        "count" : 2
+      }, {
+        "user_id" : 8344,
+        "count" : 2
+      }, {
+        "user_id" : 8989,
+        "count" : 2
+      }, {
+        "user_id" : 9269,
+        "count" : 2
+      }, {
+        "user_id" : 9313,
+        "count" : 2
+      }, {
+        "user_id" : 10758,
+        "count" : 2
+      }, {
+        "user_id" : 11075,
+        "count" : 2
+      }, {
+        "user_id" : 11329,
+        "count" : 2
+      }, {
+        "user_id" : 12339,
+        "count" : 2
+      }, {
+        "user_id" : 13093,
+        "count" : 2
+      }, {
+        "user_id" : 14033,
+        "count" : 2
+      }, {
+        "user_id" : 14219,
+        "count" : 2
+      }, {
+        "user_id" : 14222,
+        "count" : 2
+      }, {
+        "user_id" : 15469,
+        "count" : 2
+      }, {
+        "user_id" : 16252,
+        "count" : 2
+      }, {
+        "user_id" : 16489,
+        "count" : 2
+      }, {
+        "user_id" : 16562,
+        "count" : 2
+      }, {
+        "user_id" : 17449,
+        "count" : 2
+      }, {
+        "user_id" : 19359,
+        "count" : 2
+      }, {
+        "user_id" : 20321,
+        "count" : 2
+      }, {
+        "user_id" : 20932,
+        "count" : 2
+      }, {
+        "user_id" : 21273,
+        "count" : 2
+      }, {
+        "user_id" : 21602,
+        "count" : 2
+      }, {
+        "user_id" : 21870,
+        "count" : 2
+      }, {
+        "user_id" : 22991,
+        "count" : 2
+      }, {
+        "user_id" : 24915,
+        "count" : 2
+      }, {
+        "user_id" : 25044,
+        "count" : 2
+      }, {
+        "user_id" : 26051,
+        "count" : 2
+      }, {
+        "user_id" : 26981,
+        "count" : 2
+      }, {
+        "user_id" : 27043,
+        "count" : 2
+      }, {
+        "user_id" : 28243,
+        "count" : 2
+      }, {
+        "user_id" : 28260,
+        "count" : 2
+      }, {
+        "user_id" : 28450,
+        "count" : 2
+      }, {
+        "user_id" : 29954,
+        "count" : 2
+      }, {
+        "user_id" : 30701,
+        "count" : 2
+      }, {
+        "user_id" : 32385,
+        "count" : 2
+      }, {
+        "user_id" : 32723,
+        "count" : 2
+      }, {
+        "user_id" : 32791,
+        "count" : 2
+      } ]
+    }
+  }
+}
