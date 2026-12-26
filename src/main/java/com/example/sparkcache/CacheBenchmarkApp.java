@@ -126,21 +126,21 @@ public final class CacheBenchmarkApp {
             DagNode root = new DagNode("raw_events", df -> df);
             root.addChild(new DagNode("clicks_by_region", df ->
                     df.filter("event_type = 'click'")
-                            .select("region", "user_id", "payload_00")
+                            .select("region")
                             .groupBy("region")
                             .count()
                             .orderBy("region")
             ));
             root.addChild(new DagNode("revenue_by_region", df ->
                     df.filter("event_type = 'purchase'")
-                            .select("region", "amount", "payload_01")
+                            .select("region", "amount")
                             .groupBy("region")
                             .agg(functions.round(functions.sum("amount"), 2).alias("total_amount"))
                             .orderBy("region")
             ));
             root.addChild(new DagNode("refunds_by_user", df ->
                     df.filter("event_type = 'refund'")
-                            .select("user_id", "amount", "payload_02")
+                            .select("user_id")
                             .groupBy("user_id")
                             .count()
                             .orderBy(functions.desc("count"), functions.asc("user_id"))

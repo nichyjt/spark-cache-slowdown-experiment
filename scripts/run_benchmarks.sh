@@ -201,7 +201,9 @@ run_scenario() {
 }
 
 # 3. Execute the 3 scenarios in fresh separate JVMs (strictly MEMORY_ONLY / NO disk spill)
-run_scenario "uncached"     "${RAM_XMX}"   "false" "NONE"
+run_scenario "uncached"     "${EVICT_XMX}" "false" "NONE" \
+    "-Dspark.memory.fraction=0.30" \
+    "-Dspark.memory.storageFraction=0.30"
 run_scenario "cached_ram"   "${RAM_XMX}"   "true"  "MEMORY_ONLY"
 run_scenario "cached_evict" "${EVICT_XMX}" "true"  "MEMORY_ONLY" \
     "-Dspark.memory.fraction=0.30" \

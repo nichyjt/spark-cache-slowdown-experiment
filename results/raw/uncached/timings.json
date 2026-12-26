@@ -2,20 +2,20 @@
   "scenario" : "uncached",
   "autoCache" : false,
   "storageLevel" : "NONE",
-  "totalWallTimeMs" : 3259.26,
+  "totalWallTimeMs" : 3093.71,
   "children" : {
-    "clicks_by_region" : 1466.8,
-    "revenue_by_region" : 288.43,
-    "refunds_by_user" : 280.33
+    "clicks_by_region" : 1310.52,
+    "revenue_by_region" : 277.5,
+    "refunds_by_user" : 344.12
   },
   "sparkConfig" : {
     "spark.master" : "local[4]",
     "spark.sql.shuffle.partitions" : "8",
     "spark.sql.parquet.filterPushdown" : "true",
     "spark.sql.adaptive.enabled" : "true",
-    "spark.memory.fraction" : "0.6",
-    "spark.memory.storageFraction" : "0.5",
-    "jvmMaxMemoryBytes" : 4294967296,
+    "spark.memory.fraction" : "0.30",
+    "spark.memory.storageFraction" : "0.30",
+    "jvmMaxMemoryBytes" : 1342177280,
     "javaVersion" : "17.0.15"
   }
 }

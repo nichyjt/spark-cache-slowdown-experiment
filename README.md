@@ -11,13 +11,51 @@ docker run --rm -v "$PWD/results:/workspace/results" -v "$PWD/data:/workspace/da
 
 On the first run, the container deterministically generates `data/events.parquet` (600,000 rows × 50 columns, 16-char MD5 payloads, 16 MB row groups sorted by `event_type`). Once `data/events.parquet` exists, subsequent `docker run` invocations reuse it automatically unless `FORCE_REGEN=1` is set.
 
+## DAG Architecture
+
+```mermaid
+flowchart TD
+    SRC["data/events.parquet\n(439 MiB, 600k rows x 50 cols, 16 files)"]
+    ROOT["Parent DagNode: raw_events\n(out_degree = 3)"]
+    HEUR{"autoCache &&\nchildren.size() > 1?"}
+
+    UNC["uncached (autoCache=false, -Xmx1280m, 0.30/0.30)\nParquet column pruning + PushedFilters\n(2 cols read, ~95% row groups skipped)"]
+
+    BARRIER["MEMORY_ONLY InMemoryRelation barrier\n(full 50-col scan, PushedFilters: [])"]
+    SER["DefaultCachedBatchSerializer +\nCompressibleColumnBuilder\n(5 bin-packed partitions, ~516 MiB)"]
+    RAM["cached_ram (-Xmx4g, 0.6/0.5)\n5/5 blocks cached in RAM"]
+    EVICT["cached_evict (-Xmx1280m, 0.30/0.30)\n3/5 cached (262 MiB); 2/5 fail unroll\n& recompute on every child"]
+
+    C1["Child 1: clicks_by_region\nevent_type = 'click' -> groupBy(region).count()"]
+    C2["Child 2: revenue_by_region\nevent_type = 'purchase' -> groupBy(region).sum(amount)"]
+    C3["Child 3: refunds_by_user\nevent_type = 'refund' -> groupBy(user_id).count()"]
+
+    SRC --> ROOT --> HEUR
+    HEUR -- "false" --> UNC
+    HEUR -- "true" --> BARRIER --> SER
+    SER --> RAM
+    SER --> EVICT
+
+    UNC --> C1
+    UNC --> C2
+    UNC --> C3
+
+    RAM --> C1
+    RAM --> C2
+    RAM --> C3
+
+    EVICT --> C1
+    EVICT --> C2
+    EVICT --> C3
+```
+
 ## Scenarios
 
 All 3 scenarios execute the exact same 3 downstream queries (`clicks_by_region`, `revenue_by_region`, `refunds_by_user`) in separate fresh JVMs on the same Parquet dataset:
 
 | Scenario | Auto-Cache (`out_degree > 1`) | Storage Level | Heap (`-Xmx`) | Spark Memory (`fraction` / `storageFraction`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `uncached` | `false` | `NONE` | `4g` (`RAM_XMX`) | Spark defaults |
+| `uncached` | `false` | `NONE` | `1280m` (`EVICT_XMX`) | `0.30` / `0.30` |
 | `cached_ram` | `true` | `MEMORY_ONLY` | `4g` (`RAM_XMX`) | Spark defaults |
 | `cached_evict` | `true` | `MEMORY_ONLY` | `1280m` (`EVICT_XMX`) | `0.30` / `0.30` |
 
@@ -31,8 +69,8 @@ All cached scenarios strictly use `StorageLevel.MEMORY_ONLY`. Disk-backed cachin
 | :--- | :--- | :--- |
 | `NUM_ROWS` | `600000` | Number of rows generated in `data/events.parquet` |
 | `NUM_COLS` | `50` | Total column count (6 core + `NUM_COLS - 6` payload columns) |
-| `RAM_XMX` | `4g` | JVM `-Xmx` for `uncached` and `cached_ram` |
-| `EVICT_XMX` | `1280m` | JVM `-Xmx` for `cached_evict` (calibrated with `0.30`/`0.30` memory fractions for `~294 MiB` `MemoryStore` vs `~516.3 MiB` cached parent across 5 bin-packed partitions, causing failed unroll / partial cache and repeated recomputation without OOM) |
+| `RAM_XMX` | `4g` | JVM `-Xmx` for `cached_ram` |
+| `EVICT_XMX` | `1280m` | JVM `-Xmx` for `uncached` and `cached_evict` (apples-to-apples with `0.30`/`0.30` memory fractions; `~294 MiB` `MemoryStore` vs `~516.3 MiB` cached parent across 5 bin-packed partitions, causing failed unroll / partial cache and repeated recomputation without OOM in `cached_evict`) |
 | `FORCE_REGEN` | `0` | Set to `1` to regenerate `data/events.parquet` even if it already exists |
 | `SPARK_MASTER` | `local[4]` | Spark master URL |
 

@@ -2,11 +2,11 @@
   "scenario" : "cached_evict",
   "autoCache" : true,
   "storageLevel" : "MEMORY_ONLY",
-  "totalWallTimeMs" : 16835.53,
+  "totalWallTimeMs" : 17872.93,
   "children" : {
-    "clicks_by_region" : 9280.01,
-    "revenue_by_region" : 3048.07,
-    "refunds_by_user" : 3031.36
+    "clicks_by_region" : 9435.24,
+    "revenue_by_region" : 3679.77,
+    "refunds_by_user" : 3344.55
   },
   "sparkConfig" : {
     "spark.master" : "local[4]",

@@ -24,7 +24,7 @@ When `autoCache` is enabled and `children.size() > 1`, the parent is persisted l
 
 | Scenario | `--auto-cache` | `--storage-level` | `-Xmx` | `spark.memory.fraction` | `spark.memory.storageFraction` | Purpose |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `uncached` | `false` | `NONE` | `$RAM_XMX` (`4g`) | Spark default | Spark default | Baseline with Parquet filter pushdown & column pruning |
+| `uncached` | `false` | `NONE` | `$EVICT_XMX` (`1280m`) | `0.30` | `0.30` | Baseline with Parquet filter pushdown & column pruning (apples-to-apples heap/memory fractions with `cached_evict`) |
 | `cached_ram` | `true` | `MEMORY_ONLY` | `$RAM_XMX` (`4g`) | Spark default | Spark default | Naive auto-cache when parent fits in heap |
 | `cached_evict` | `true` | `MEMORY_ONLY` | `$EVICT_XMX` (`1280m`) | `0.30` | `0.30` | Naive auto-cache under memory pressure (partial cache / failed unroll + repeated recompute + GC, zero disk spill) |
 
@@ -36,7 +36,7 @@ Each scenario runs in a fresh JVM with `-Xlog:gc*,gc+heap=info:file=$SCENARIO_DI
 - `scripts/run_benchmarks.sh` probes `event=cpu` (`perf_events`) at startup:
   - Uses `event=cpu` if `perf_event_open` succeeds.
   - Otherwise falls back automatically to `event=ctimer` (per-thread POSIX CPU timer).
-- Captures CPU and allocation (`alloc=512k`) together in a single JFR recording (`profile.jfr`), converts via `bin/jfrconv` to `cpu.html`, `cpu.collapsed`, `alloc.html`, and `alloc.collapsed`, and generates the 4 differential HTML flamegraphs (`cached_ram` vs `uncached`, `cached_evict` vs `uncached`) via `scripts/generate_report.py` from the real `.collapsed` stacks.
+- Captures CPU and allocation (`alloc=512k`) together in a single JFR recording (`profile.jfr`), converts via `bin/jfrconv` to `cpu.html`, `cpu.collapsed`, `alloc.html`, and `alloc.collapsed`, and generates the 4 differential HTML flamegraphs (`cached_ram` vs `uncached`, `cached_evict` vs `uncached`) via `scripts/generate_report.py` from the real `.collapsed` stacks (with `$$Lambda$<id>.0xHEX` frames normalized to `$$Lambda$*` so anonymous lambdas align across JVM runs).
 - Active mode (and fallback reason, if any) is written to `results/raw/profiler_mode.txt`.
 - **Kernel vs user-space note**: the main issues are expected to be user-space JVM/Spark/GC (not kernel-level syscalls). If test signals later show a need to read kernel-level syscalls, revisit that discussion after running the tests.
 
@@ -81,8 +81,9 @@ Each scenario runs in a fresh JVM with `-Xlog:gc*,gc+heap=info:file=$SCENARIO_DI
   - `cached_evict` (`-Xmx1280m`, `spark.memory.fraction=0.30`, `spark.memory.storageFraction=0.30`): gives ~980 MiB usable working heap (avoiding the `-Xmx512m` `OutOfMemoryError` in `DictionaryEncoding$Encoder.gatherCompressibilityStats` when 4 concurrent tasks unroll 4 partitions simultaneously) and `~294 MiB` `MemoryStore` capacity vs `~516.3 MiB` cached parent. In the live run, `3/5` blocks (`262.41 MiB`) stayed cached while `2/5` blocks (`rdd_6_2`/`rdd_6_3`) failed unroll and were never inserted (`rddBlockCacheAdds=3`, `rddBlockEvictionsOrDrops=0`), causing repeated full recomputation and re-serialization across all 3 children without OOM.
 - Calibration knobs:
   - `NUM_ROWS` / `NUM_COLS`: adjust dataset size and memory footprint. Once `data/events.parquet` exists, subsequent `docker run` invocations reuse it automatically unless `FORCE_REGEN=1` is set.
-  - `EVICT_XMX`: tune heap pressure on `cached_evict` so it triggers `MemoryStore` pressure (failed unroll / partial caching or eviction), recomputation, and GC pauses without OOMing.
-  - `RAM_XMX`: heap for `uncached` and `cached_ram`.
+  - `EVICT_XMX`: heap for `uncached` and `cached_evict` (apples-to-apples comparison; tune pressure on `cached_evict` so it triggers `MemoryStore` pressure — failed unroll / partial caching or eviction — recomputation, and GC pauses without OOMing).
+  - `RAM_XMX`: heap for `cached_ram`.
+  - Downstream queries in `CacheBenchmarkApp` select only columns they actually aggregate (`region`, `region+amount`, `user_id`) — no dead `payload_*` selects that Catalyst would prune away.
 
 ## Measured Results
 

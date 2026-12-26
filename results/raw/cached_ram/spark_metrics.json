@@ -2,10 +2,10 @@
   "totals" : {
     "taskCount" : 30,
     "jobCount" : 14,
-    "executorRunTimeMs" : 16027,
-    "executorCpuTimeNs" : 12863658989,
-    "executorCpuTimeMs" : 12863.66,
-    "jvmGCTimeMs" : 2188,
+    "executorRunTimeMs" : 17326,
+    "executorCpuTimeNs" : 13388625327,
+    "executorCpuTimeMs" : 13388.63,
+    "jvmGCTimeMs" : 2796,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
     "peakExecutionMemory" : 33816560,
@@ -44,9 +44,9 @@
         "diskSizeBytes" : 0
       } ],
       "executorMemoryStatus" : {
-        "8e5463f2044c:36211" : {
+        "27ad6cd746cf:37753" : {
           "maxMemBytes" : 2388236697,
-          "remainingMemBytes" : 1846618529
+          "remainingMemBytes" : 1846631744
         }
       }
     }, {
@@ -65,9 +65,9 @@
         "diskSizeBytes" : 0
       } ],
       "executorMemoryStatus" : {
-        "8e5463f2044c:36211" : {
+        "27ad6cd746cf:37753" : {
           "maxMemBytes" : 2388236697,
-          "remainingMemBytes" : 1846627213
+          "remainingMemBytes" : 1846526432
         }
       }
     }, {
@@ -86,9 +86,9 @@
         "diskSizeBytes" : 0
       } ],
       "executorMemoryStatus" : {
-        "8e5463f2044c:36211" : {
+        "27ad6cd746cf:37753" : {
           "maxMemBytes" : 2388236697,
-          "remainingMemBytes" : 1846526154
+          "remainingMemBytes" : 1846425376
         }
       }
     } ]
@@ -98,8 +98,8 @@
     "attemptNumber" : 0,
     "name" : "parquet at CacheBenchmarkApp.java:124",
     "numTasks" : 1,
-    "executorRunTimeMs" : 123,
-    "executorCpuTimeNs" : 25625025,
+    "executorRunTimeMs" : 124,
+    "executorCpuTimeNs" : 25522206,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -114,9 +114,9 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 5,
-    "executorRunTimeMs" : 15115,
-    "executorCpuTimeNs" : 12388245157,
-    "jvmGCTimeMs" : 2188,
+    "executorRunTimeMs" : 16350,
+    "executorCpuTimeNs" : 12912939181,
+    "jvmGCTimeMs" : 2764,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
     "peakExecutionMemory" : 0,
@@ -130,9 +130,9 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 5,
-    "executorRunTimeMs" : 398,
-    "executorCpuTimeNs" : 197837347,
-    "jvmGCTimeMs" : 0,
+    "executorRunTimeMs" : 488,
+    "executorCpuTimeNs" : 209302226,
+    "jvmGCTimeMs" : 32,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
     "peakExecutionMemory" : 1310720,
@@ -146,8 +146,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
-    "executorRunTimeMs" : 24,
-    "executorCpuTimeNs" : 24527005,
+    "executorRunTimeMs" : 31,
+    "executorCpuTimeNs" : 30290907,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -162,8 +162,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
-    "executorRunTimeMs" : 9,
-    "executorCpuTimeNs" : 8988063,
+    "executorRunTimeMs" : 6,
+    "executorCpuTimeNs" : 6296949,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -179,7 +179,7 @@
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
     "executorRunTimeMs" : 18,
-    "executorCpuTimeNs" : 17678872,
+    "executorCpuTimeNs" : 18419961,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -194,8 +194,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 5,
-    "executorRunTimeMs" : 160,
-    "executorCpuTimeNs" : 66358873,
+    "executorRunTimeMs" : 112,
+    "executorCpuTimeNs" : 56814737,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -210,8 +210,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
-    "executorRunTimeMs" : 12,
-    "executorCpuTimeNs" : 12006159,
+    "executorRunTimeMs" : 8,
+    "executorCpuTimeNs" : 8133335,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -227,7 +227,7 @@
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
     "executorRunTimeMs" : 5,
-    "executorCpuTimeNs" : 5284526,
+    "executorCpuTimeNs" : 5725891,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -243,7 +243,7 @@
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
     "executorRunTimeMs" : 2,
-    "executorCpuTimeNs" : 2538319,
+    "executorCpuTimeNs" : 2369202,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -258,8 +258,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 5,
-    "executorRunTimeMs" : 101,
-    "executorCpuTimeNs" : 55008777,
+    "executorRunTimeMs" : 127,
+    "executorCpuTimeNs" : 56488897,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -274,8 +274,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
-    "executorRunTimeMs" : 23,
-    "executorCpuTimeNs" : 23065616,
+    "executorRunTimeMs" : 16,
+    "executorCpuTimeNs" : 16659228,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -290,8 +290,8 @@
     "attemptNumber" : 0,
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
-    "executorRunTimeMs" : 12,
-    "executorCpuTimeNs" : 12100136,
+    "executorRunTimeMs" : 14,
+    "executorCpuTimeNs" : 14651198,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,
@@ -307,7 +307,7 @@
     "name" : "collectAsList at DagNode.java:99",
     "numTasks" : 1,
     "executorRunTimeMs" : 25,
-    "executorCpuTimeNs" : 24395114,
+    "executorCpuTimeNs" : 25011409,
     "jvmGCTimeMs" : 0,
     "memoryBytesSpilled" : 0,
     "diskBytesSpilled" : 0,

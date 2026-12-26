@@ -45,6 +45,8 @@ EXPLAIN_KEY_MARKERS = (
     "InMemoryRelation",
 )
 
+LAMBDA_NORM_RE = re.compile(r"\$\$Lambda(?:\$\d+)?\.0x[0-9a-fA-F]+")
+
 # Unified GC log regexes for JDK 17 (-Xlog:gc*,gc+heap=info:file=...:time,uptime,level,tags)
 # Matches e.g.:
 #   [...][1.234s][info][gc] GC(0) Pause Young (Normal) (G1 Evacuation Pause) 24M->11M(512M) 5.123ms
@@ -189,13 +191,28 @@ def parse_collapsed(path: Path) -> tuple[dict[str, int], dict[str, int], int]:
             continue
         if count <= 0:
             continue
-        stacks[stack_str] += count
+        norm_frames = [
+            LAMBDA_NORM_RE.sub("$$Lambda$*", f)
+            for f in stack_str.split(";")
+            if f
+        ]
+        if not norm_frames:
+            continue
+        norm_stack = ";".join(norm_frames)
+        stacks[norm_stack] += count
         total_samples += count
-        for frame in set(stack_str.split(";")):
-            if frame:
-                inclusive_frames[frame] += count
+        for frame in set(norm_frames):
+            inclusive_frames[frame] += count
 
     return dict(stacks), dict(inclusive_frames), total_samples
+
+
+def count_kernel_samples(cpu_stacks: dict[str, int]) -> int:
+    total = 0
+    for stack_str, cnt in cpu_stacks.items():
+        if any(frame.endswith("_[k]") for frame in stack_str.split(";")):
+            total += cnt
+    return total
 
 
 def verify_outputs(outputs_by_scenario: dict[str, dict[str, Any]]) -> tuple[bool, list[str]]:
@@ -285,6 +302,7 @@ def build_summary_md(
     timings: dict[str, dict[str, Any]],
     metrics: dict[str, dict[str, Any]],
     gc_stats: dict[str, dict[str, Any]],
+    kernel_samples: dict[str, int],
     equiv_ok: bool,
     equiv_issues: list[str],
     spill_violations: list[str],
@@ -300,6 +318,10 @@ def build_summary_md(
     lines.append(f"| Profiler CPU event | `{profiler_mode.get('event', 'unknown')}` |")
     lines.append(f"| Profiler alloc interval | `{profiler_mode.get('alloc', 'unknown')}` |")
     lines.append(f"| Profiler mode note | {profiler_mode.get('reason', 'n/a')} |")
+    lines.append(
+        "| Kernel `[k]` CPU samples (uncached / cached_ram / cached_evict) | "
+        f"{kernel_samples.get('uncached', 0):,} / {kernel_samples.get('cached_ram', 0):,} / {kernel_samples.get('cached_evict', 0):,} |"
+    )
     lines.append(f"| JFR converter | `{profiler_mode.get('converter', 'unknown')}` |")
     lines.append(f"| Diff flamegraph generator | `{profiler_mode.get('diff_generator', 'unknown')}` |")
     if run_config:
@@ -362,7 +384,7 @@ def build_summary_md(
     lines.append(row("`gc.log` Max Heap Capacity (MiB)", get_vals(lambda s: f"{gc_stats[s]['max_heap_capacity_mb']:.1f}")))
     lines.append(row("Memory Bytes Spilled", get_vals(lambda s: fmt_bytes(metrics[s]["totals"]["memoryBytesSpilled"]))))
     lines.append(row("**Disk Bytes Spilled**", get_vals(lambda s: f"**{fmt_bytes(metrics[s]['totals']['diskBytesSpilled'])}**")))
-    lines.append(row("Input Bytes Read", get_vals(lambda s: fmt_bytes(metrics[s]["totals"]["inputBytesRead"]))))
+    lines.append(row("Input Bytes Read (Parquet + Cache)", get_vals(lambda s: fmt_bytes(metrics[s]["totals"]["inputBytesRead"]))))
     lines.append(row("Input Records Read", get_vals(lambda s: fmt_num(metrics[s]["totals"]["inputRecordsRead"]))))
     lines.append(row("Shuffle Read / Write Bytes", get_vals(lambda s: f"{fmt_bytes(metrics[s]['totals']['shuffleReadBytes'])} / {fmt_bytes(metrics[s]['totals']['shuffleWriteBytes'])}")))
     lines.append(row("Cached Partitions (max / final)", get_vals(lambda s: f"{metrics[s]['storage']['cachedPartitionsMax']} / {metrics[s]['storage']['cachedPartitionsFinal']}")))
@@ -371,6 +393,8 @@ def build_summary_md(
     lines.append(row("RDD Block Cache Adds", get_vals(lambda s: fmt_num(metrics[s]["storage"]["rddBlockCacheAdds"]))))
     lines.append(row("RDD Block Evictions / Drops", get_vals(lambda s: fmt_num(metrics[s]["storage"]["rddBlockEvictionsOrDrops"]))))
     lines.append(row("RDD Block Disk Spills", get_vals(lambda s: fmt_num(metrics[s]["storage"]["rddBlockDiskSpills"]))))
+    lines.append("")
+    lines.append("> Note: Spark's `TaskMetrics.inputMetrics.bytesRead` sums both Parquet scan bytes and `InMemoryTableScan` `BlockManager` cached-batch reads, so `cached_ram` can show higher total `Input Bytes Read` than `cached_evict` even when `cached_evict` re-scans more Parquet records (see Per-Stage Summary below).")
     lines.append("")
 
     # Per-child timing breakdown table
@@ -435,10 +459,26 @@ def build_summary_md(
 
 
 def extract_plan_markers(plan_text: str) -> list[str]:
-    hits: list[str] = []
+    scope_lines: list[str] = []
+    in_final = False
     for line in plan_text.splitlines():
+        if "== Final Plan ==" in line:
+            in_final = True
+            continue
+        if in_final and "== Initial Plan ==" in line:
+            break
+        if in_final:
+            scope_lines.append(line)
+
+    candidates = scope_lines if scope_lines else plan_text.splitlines()
+    hits: list[str] = []
+    seen: set[str] = set()
+    for line in candidates:
         if any(marker in line for marker in EXPLAIN_KEY_MARKERS):
-            hits.append(line.strip())
+            stripped = line.strip()
+            if stripped not in seen:
+                seen.add(stripped)
+                hits.append(stripped)
     return hits
 
 
@@ -870,6 +910,7 @@ def main() -> int:
 
     equiv_ok, equiv_issues = verify_outputs(outputs)
     spill_violations = check_disk_spill(metrics)
+    kernel_samples = {s: count_kernel_samples(collapsed_data[s]["cpu"][0]) for s in SCENARIOS}
 
     summary_md = build_summary_md(
         results_dir=results_dir,
@@ -878,6 +919,7 @@ def main() -> int:
         timings=timings,
         metrics=metrics,
         gc_stats=gc_stats,
+        kernel_samples=kernel_samples,
         equiv_ok=equiv_ok,
         equiv_issues=equiv_issues,
         spill_violations=spill_violations,
