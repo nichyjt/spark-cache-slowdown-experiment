@@ -45,6 +45,9 @@ EXPLAIN_KEY_MARKERS = (
     "InMemoryRelation",
 )
 
+ATTR_ID_RE = re.compile(r"#\d+[A-Z]?\b")
+PLAN_TREE_PREFIX_RE = re.compile(r"^([\s|:]*)(?:\+- |:- )?(.*)$")
+MORE_FIELDS_RE = re.compile(r"\.\.\.\s*(\d+)\s+more\s+fields")
 LAMBDA_NORM_RE = re.compile(r"\$\$Lambda(?:\$\d+)?\.0x[0-9a-fA-F]+")
 
 # Unified GC log regexes for JDK 17 (-Xlog:gc*,gc+heap=info:file=...:time,uptime,level,tags)
@@ -458,8 +461,8 @@ def build_summary_md(
     return "\n".join(lines)
 
 
-def extract_plan_markers(plan_text: str) -> list[str]:
-    scope_lines: list[str] = []
+def _extract_final_plan_lines(plan_text: str) -> list[str]:
+    final_lines: list[str] = []
     in_final = False
     for line in plan_text.splitlines():
         if "== Final Plan ==" in line:
@@ -467,9 +470,193 @@ def extract_plan_markers(plan_text: str) -> list[str]:
             continue
         if in_final and "== Initial Plan ==" in line:
             break
-        if in_final:
-            scope_lines.append(line)
+        if in_final and line.strip():
+            final_lines.append(line)
+    if final_lines:
+        return final_lines
 
+    phys_lines: list[str] = []
+    in_phys = False
+    for line in plan_text.splitlines():
+        if "== Physical Plan ==" in line:
+            in_phys = True
+            continue
+        if in_phys and line.strip() and not line.strip().startswith("AdaptiveSparkPlan"):
+            phys_lines.append(line)
+    return phys_lines
+
+
+def _summarize_col_list(bracket_content: str) -> tuple[int, str]:
+    more = 0
+    m_more = MORE_FIELDS_RE.search(bracket_content)
+    if m_more:
+        more = int(m_more.group(1))
+        bracket_content = MORE_FIELDS_RE.sub("", bracket_content)
+    cols = [c.strip() for c in bracket_content.split(",") if c.strip()]
+    total = len(cols) + more
+    if total <= 5:
+        return total, f"{total} cols: [{', '.join(cols)}]"
+    preview = ", ".join(cols[:2]) if len(cols) >= 2 else ", ".join(cols)
+    return total, f"ALL {total} cols ({preview}, ...)"
+
+
+def _sanitize_mermaid_label(text: str) -> str:
+    return text.replace('"', "'").replace("<", "(").replace(">", ")")
+
+
+def _format_plan_operator(raw_op: str) -> tuple[str, str | None]:
+    op = ATTR_ID_RE.sub("", raw_op).strip()
+
+    if "FileScan parquet" in op:
+        col_m = re.search(r"FileScan parquet\s*\[([^\]]+)\]", op)
+        total_cols, col_summary = _summarize_col_list(col_m.group(1)) if col_m else (0, "unknown cols")
+        pf_m = re.search(r"PushedFilters:\s*(\[[^\]]*\])", op)
+        df_m = re.search(r"DataFilters:\s*(\[[^\]]*\])", op)
+        pushed = pf_m.group(1) if pf_m else "[]"
+        data_f = df_m.group(1) if df_m else "[]"
+        label = f"FileScan parquet\\nReadSchema: {col_summary}\\nPushedFilters: {pushed}"
+        if pushed == "[]" and data_f == "[]":
+            label += " | DataFilters: []"
+        style = "good" if (pushed != "[]" and 0 < total_cols <= 10) else "bad"
+        return _sanitize_mermaid_label(label), style
+
+    if "InMemoryRelation" in op:
+        col_m = re.search(r"InMemoryRelation\s*\[([^\]]+)\]", op)
+        _, col_summary = _summarize_col_list(col_m.group(1)) if col_m else (0, "unknown cols")
+        sl_m = re.search(r"(StorageLevel\([^)]*\))", op)
+        sl_str = sl_m.group(1) if sl_m else "StorageLevel(memory)"
+        label = f"InMemoryRelation (CACHE BARRIER)\\nMaterializes {col_summary}\\n{sl_str}"
+        return _sanitize_mermaid_label(label), "bad"
+
+    if "InMemoryTableScan" in op:
+        brackets = re.findall(r"\[[^\]]*\]", op)
+        cols = brackets[0] if len(brackets) >= 1 else "[]"
+        filters = brackets[1] if len(brackets) >= 2 else "[]"
+        label = f"InMemoryTableScan\\nOutput: {cols}\\nFilters: {filters}"
+        return _sanitize_mermaid_label(label), "warn"
+
+    if op.startswith("Exchange "):
+        cleaned = re.sub(r",\s*ENSURE_REQUIREMENTS.*", "", op)
+        cleaned = cleaned.replace(" NULLS FIRST", "").replace(" NULLS LAST", "")
+        return _sanitize_mermaid_label(cleaned), None
+
+    if "HashAggregate(" in op:
+        cleaned = re.sub(r",\s*output=\[[^\]]*\]", "", op)
+        return _sanitize_mermaid_label(cleaned), None
+
+    if "Sort [" in op:
+        cleaned = re.sub(r",\s*true,\s*\d+$", "", op)
+        cleaned = cleaned.replace(" NULLS FIRST", "").replace(" NULLS LAST", "")
+        return _sanitize_mermaid_label(cleaned), None
+
+    if len(op) > 95:
+        op = op[:92] + "..."
+    return _sanitize_mermaid_label(op), None
+
+
+def parse_final_plan_tree(
+    plan_text: str,
+) -> tuple[list[tuple[str, str, str | None]], list[tuple[str, str]]]:
+    """Parse Spark's Final Plan tree into (nodes, data_flow_edges).
+
+    Spark prints plans root-first (output at top, FileScan at bottom).
+    Returned nodes and edges are oriented in data-flow order (FileScan -> output).
+    """
+    plan_lines = _extract_final_plan_lines(plan_text)
+    parsed: list[tuple[int, str, str, str | None]] = []
+    edges: list[tuple[str, str]] = []
+    stack: list[tuple[int, str]] = []
+
+    for idx, line in enumerate(plan_lines):
+        m = PLAN_TREE_PREFIX_RE.match(line)
+        if not m:
+            continue
+        body = m.group(2).strip()
+        if not body:
+            continue
+        depth = m.start(2)
+        node_key = f"N{idx}"
+        label, style = _format_plan_operator(body)
+        parsed.append((idx, node_key, label, style))
+
+        while stack and stack[-1][0] >= depth:
+            stack.pop()
+        if stack:
+            parent_key = stack[-1][1]
+            # Data flows from child (deeper/leaf) to parent (shallower/root)
+            edges.append((node_key, parent_key))
+        stack.append((depth, node_key))
+
+    # Emit leaf-first so Mermaid flowchart TD places FileScan at top -> Sort at bottom
+    nodes = [(nk, lbl, st) for _, nk, lbl, st in reversed(parsed)]
+    data_edges = list(reversed(edges))
+    return nodes, data_edges
+
+
+def build_explain_mermaid(
+    child: str,
+    plans: dict[str, str],
+    timings: dict[str, dict[str, Any]] | None = None,
+) -> list[str]:
+    trees: dict[str, tuple[list[tuple[str, str, str | None]], list[tuple[str, str]]]] = {}
+    for s in SCENARIOS:
+        trees[s] = parse_final_plan_tree(plans.get(s, ""))
+
+    def child_ms_str(scenario: str) -> str:
+        if not timings or scenario not in timings:
+            return ""
+        val = timings[scenario].get("children", {}).get(child)
+        return f"{val:,.1f} ms" if val is not None else ""
+
+    # Compare normalized cached_ram vs cached_evict plans; merge subgraph when identical
+    ram_sig = ([(lbl, st) for _, lbl, st in trees["cached_ram"][0]], trees["cached_ram"][1])
+    evict_sig = ([(lbl, st) for _, lbl, st in trees["cached_evict"][0]], trees["cached_evict"][1])
+
+    groups: list[tuple[str, str, tuple[list[tuple[str, str, str | None]], list[tuple[str, str]]]]] = []
+    u_ms = child_ms_str("uncached")
+    u_title = f"uncached ({u_ms})" if u_ms else "uncached"
+    groups.append(("U", u_title, trees["uncached"]))
+
+    if ram_sig == evict_sig:
+        r_ms = child_ms_str("cached_ram")
+        e_ms = child_ms_str("cached_evict")
+        if r_ms and e_ms:
+            c_title = f"cached_ram ({r_ms}) / cached_evict ({e_ms}) — identical plan"
+        else:
+            c_title = "cached_ram / cached_evict — identical plan"
+        groups.append(("C", c_title, trees["cached_ram"]))
+    else:
+        for prefix, s in (("R", "cached_ram"), ("E", "cached_evict")):
+            ms = child_ms_str(s)
+            groups.append((prefix, f"{s} ({ms})" if ms else s, trees[s]))
+
+    style_map = {
+        "good": "fill:#e6f4ea,stroke:#1e8e3e,color:#111",
+        "bad": "fill:#fce8e6,stroke:#d93025,color:#111",
+        "warn": "fill:#fef7e0,stroke:#f9ab00,color:#111",
+    }
+
+    out = ["```mermaid", "flowchart TD"]
+    style_lines: list[str] = []
+    for prefix, title, (nodes, edges) in groups:
+        if not nodes:
+            continue
+        out.append(f'    subgraph {prefix}["{_sanitize_mermaid_label(title)}"]')
+        for nk, lbl, st in nodes:
+            nid = f"{prefix}_{nk}"
+            out.append(f'        {nid}["{lbl}"]')
+            if st in style_map:
+                style_lines.append(f"    style {nid} {style_map[st]}")
+        for src, dst in edges:
+            out.append(f"        {prefix}_{src} --> {prefix}_{dst}")
+        out.append("    end")
+    out.extend(style_lines)
+    out.append("```")
+    return out
+
+
+def extract_plan_markers(plan_text: str) -> list[str]:
+    scope_lines = _extract_final_plan_lines(plan_text)
     candidates = scope_lines if scope_lines else plan_text.splitlines()
     hits: list[str] = []
     seen: set[str] = set()
@@ -482,11 +669,18 @@ def extract_plan_markers(plan_text: str) -> list[str]:
     return hits
 
 
-def build_explain_diff_md(raw_dir: Path) -> str:
+def build_explain_diff_md(
+    raw_dir: Path,
+    timings: dict[str, dict[str, Any]] | None = None,
+) -> str:
     lines: list[str] = []
     lines.append("# Spark Physical Plan Diff (`explain_diff.md`)")
     lines.append("")
-    lines.append("Key markers extracted directly from `explain_<child>.txt` (`PushedFilters`, `ReadSchema`, `DataFilters`, `PartitionFilters`, `InMemoryTableScan`, `InMemoryRelation`), followed by unified diffs against `uncached`.")
+    lines.append(
+        "Side-by-side Mermaid physical plan graphs (parsed from `== Final Plan ==`), "
+        "key markers (`PushedFilters`, `ReadSchema`, `DataFilters`, `PartitionFilters`, "
+        "`InMemoryTableScan`, `InMemoryRelation`), and unified diffs against `uncached`."
+    )
     lines.append("")
 
     for child in CHILDREN:
@@ -496,6 +690,10 @@ def build_explain_diff_md(raw_dir: Path) -> str:
             plans[s] = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
 
         lines.append(f"## `{child}`")
+        lines.append("")
+        lines.append("### Physical Plan Graph (`== Final Plan ==`)")
+        lines.append("")
+        lines.extend(build_explain_mermaid(child, plans, timings=timings))
         lines.append("")
         lines.append("### Key Plan Lines")
         lines.append("")
@@ -890,11 +1088,9 @@ def main() -> int:
             "alloc": parse_collapsed(sdir / "alloc.collapsed"),
         }
 
-    # Build differential HTML flamegraphs from real .collapsed stacks if not already present
+    # Always rebuild differential HTML flamegraphs from the current .collapsed stacks
     for kind, base, target, filename in DIFF_SPECS:
         out_path = raw_dir / filename
-        if out_path.is_file() and out_path.stat().st_size > 0:
-            continue
         base_stacks, _, base_total = collapsed_data[base][kind]
         target_stacks, _, target_total = collapsed_data[target][kind]
         generate_diff_flamegraph_html(
@@ -926,7 +1122,7 @@ def main() -> int:
     )
     (results_dir / "summary.md").write_text(summary_md, encoding="utf-8")
 
-    explain_diff_md = build_explain_diff_md(raw_dir)
+    explain_diff_md = build_explain_diff_md(raw_dir, timings=timings)
     (results_dir / "explain_diff.md").write_text(explain_diff_md, encoding="utf-8")
 
     flamegraph_diff_md = build_flamegraph_diff_md(profiler_mode, collapsed_data)

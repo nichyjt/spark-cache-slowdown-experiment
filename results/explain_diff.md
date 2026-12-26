@@ -1,8 +1,78 @@
 # Spark Physical Plan Diff (`explain_diff.md`)
 
-Key markers extracted directly from `explain_<child>.txt` (`PushedFilters`, `ReadSchema`, `DataFilters`, `PartitionFilters`, `InMemoryTableScan`, `InMemoryRelation`), followed by unified diffs against `uncached`.
+Side-by-side Mermaid physical plan graphs (parsed from `== Final Plan ==`), key markers (`PushedFilters`, `ReadSchema`, `DataFilters`, `PartitionFilters`, `InMemoryTableScan`, `InMemoryRelation`), and unified diffs against `uncached`.
 
 ## `clicks_by_region`
+
+### Physical Plan Graph (`== Final Plan ==`)
+
+```mermaid
+flowchart TD
+    subgraph U["uncached (1,310.5 ms)"]
+        U_N12["FileScan parquet\nReadSchema: 2 cols: [event_type, region]\nPushedFilters: [IsNotNull(event_type), EqualTo(event_type,click)]"]
+        U_N11["*(1) ColumnarToRow"]
+        U_N10["*(1) Filter (isnotnull(event_type) AND (event_type = click))"]
+        U_N9["*(1) Project [region]"]
+        U_N8["*(1) HashAggregate(keys=[region], functions=[partial_count(1)])"]
+        U_N7["Exchange hashpartitioning(region, 8)"]
+        U_N6["ShuffleQueryStage 0"]
+        U_N5["AQEShuffleRead coalesced"]
+        U_N4["*(2) HashAggregate(keys=[region], functions=[count(1)])"]
+        U_N3["Exchange rangepartitioning(region ASC, 8)"]
+        U_N2["ShuffleQueryStage 1"]
+        U_N1["AQEShuffleRead coalesced"]
+        U_N0["*(3) Sort [region ASC]"]
+        U_N12 --> U_N11
+        U_N11 --> U_N10
+        U_N10 --> U_N9
+        U_N9 --> U_N8
+        U_N8 --> U_N7
+        U_N7 --> U_N6
+        U_N6 --> U_N5
+        U_N5 --> U_N4
+        U_N4 --> U_N3
+        U_N3 --> U_N2
+        U_N2 --> U_N1
+        U_N1 --> U_N0
+    end
+    subgraph C["cached_ram (5,540.1 ms) / cached_evict (9,435.2 ms) — identical plan"]
+        C_N15["FileScan parquet\nReadSchema: ALL 50 cols (event_id, event_type, ...)\nPushedFilters: [] | DataFilters: []"]
+        C_N14["*(1) ColumnarToRow"]
+        C_N13["InMemoryRelation (CACHE BARRIER)\nMaterializes ALL 50 cols (event_id, event_type, ...)\nStorageLevel(memory, deserialized, 1 replicas)"]
+        C_N12["InMemoryTableScan\nOutput: [event_type, region]\nFilters: [isnotnull(event_type), (event_type = click)]"]
+        C_N11["TableCacheQueryStage 0"]
+        C_N10["*(1) Filter (isnotnull(event_type) AND (event_type = click))"]
+        C_N9["*(1) Project [region]"]
+        C_N8["*(1) HashAggregate(keys=[region], functions=[partial_count(1)])"]
+        C_N7["Exchange hashpartitioning(region, 8)"]
+        C_N6["ShuffleQueryStage 1"]
+        C_N5["AQEShuffleRead coalesced"]
+        C_N4["*(2) HashAggregate(keys=[region], functions=[count(1)])"]
+        C_N3["Exchange rangepartitioning(region ASC, 8)"]
+        C_N2["ShuffleQueryStage 2"]
+        C_N1["AQEShuffleRead coalesced"]
+        C_N0["*(3) Sort [region ASC]"]
+        C_N15 --> C_N14
+        C_N14 --> C_N13
+        C_N13 --> C_N12
+        C_N12 --> C_N11
+        C_N11 --> C_N10
+        C_N10 --> C_N9
+        C_N9 --> C_N8
+        C_N8 --> C_N7
+        C_N7 --> C_N6
+        C_N6 --> C_N5
+        C_N5 --> C_N4
+        C_N4 --> C_N3
+        C_N3 --> C_N2
+        C_N2 --> C_N1
+        C_N1 --> C_N0
+    end
+    style U_N12 fill:#e6f4ea,stroke:#1e8e3e,color:#111
+    style C_N15 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N13 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N12 fill:#fef7e0,stroke:#f9ab00,color:#111
+```
 
 ### Key Plan Lines
 
@@ -187,6 +257,76 @@ Key markers extracted directly from `explain_<child>.txt` (`PushedFilters`, `Rea
 
 ## `revenue_by_region`
 
+### Physical Plan Graph (`== Final Plan ==`)
+
+```mermaid
+flowchart TD
+    subgraph U["uncached (277.5 ms)"]
+        U_N12["FileScan parquet\nReadSchema: 3 cols: [event_type, region, amount]\nPushedFilters: [IsNotNull(event_type), EqualTo(event_type,purchase)]"]
+        U_N11["*(1) ColumnarToRow"]
+        U_N10["*(1) Filter (isnotnull(event_type) AND (event_type = purchase))"]
+        U_N9["*(1) Project [region, amount]"]
+        U_N8["*(1) HashAggregate(keys=[region], functions=[partial_sum(amount)])"]
+        U_N7["Exchange hashpartitioning(region, 8)"]
+        U_N6["ShuffleQueryStage 0"]
+        U_N5["AQEShuffleRead coalesced"]
+        U_N4["*(2) HashAggregate(keys=[region], functions=[sum(amount)])"]
+        U_N3["Exchange rangepartitioning(region ASC, 8)"]
+        U_N2["ShuffleQueryStage 1"]
+        U_N1["AQEShuffleRead coalesced"]
+        U_N0["*(3) Sort [region ASC]"]
+        U_N12 --> U_N11
+        U_N11 --> U_N10
+        U_N10 --> U_N9
+        U_N9 --> U_N8
+        U_N8 --> U_N7
+        U_N7 --> U_N6
+        U_N6 --> U_N5
+        U_N5 --> U_N4
+        U_N4 --> U_N3
+        U_N3 --> U_N2
+        U_N2 --> U_N1
+        U_N1 --> U_N0
+    end
+    subgraph C["cached_ram (186.1 ms) / cached_evict (3,679.8 ms) — identical plan"]
+        C_N15["FileScan parquet\nReadSchema: ALL 50 cols (event_id, event_type, ...)\nPushedFilters: [] | DataFilters: []"]
+        C_N14["*(1) ColumnarToRow"]
+        C_N13["InMemoryRelation (CACHE BARRIER)\nMaterializes ALL 50 cols (event_id, event_type, ...)\nStorageLevel(memory, deserialized, 1 replicas)"]
+        C_N12["InMemoryTableScan\nOutput: [amount, event_type, region]\nFilters: [isnotnull(event_type), (event_type = purchase)]"]
+        C_N11["TableCacheQueryStage 0"]
+        C_N10["*(1) Filter (isnotnull(event_type) AND (event_type = purchase))"]
+        C_N9["*(1) Project [region, amount]"]
+        C_N8["*(1) HashAggregate(keys=[region], functions=[partial_sum(amount)])"]
+        C_N7["Exchange hashpartitioning(region, 8)"]
+        C_N6["ShuffleQueryStage 1"]
+        C_N5["AQEShuffleRead coalesced"]
+        C_N4["*(2) HashAggregate(keys=[region], functions=[sum(amount)])"]
+        C_N3["Exchange rangepartitioning(region ASC, 8)"]
+        C_N2["ShuffleQueryStage 2"]
+        C_N1["AQEShuffleRead coalesced"]
+        C_N0["*(3) Sort [region ASC]"]
+        C_N15 --> C_N14
+        C_N14 --> C_N13
+        C_N13 --> C_N12
+        C_N12 --> C_N11
+        C_N11 --> C_N10
+        C_N10 --> C_N9
+        C_N9 --> C_N8
+        C_N8 --> C_N7
+        C_N7 --> C_N6
+        C_N6 --> C_N5
+        C_N5 --> C_N4
+        C_N4 --> C_N3
+        C_N3 --> C_N2
+        C_N2 --> C_N1
+        C_N1 --> C_N0
+    end
+    style U_N12 fill:#e6f4ea,stroke:#1e8e3e,color:#111
+    style C_N15 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N13 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N12 fill:#fef7e0,stroke:#f9ab00,color:#111
+```
+
 ### Key Plan Lines
 
 **`uncached`**:
@@ -369,6 +509,76 @@ Key markers extracted directly from `explain_<child>.txt` (`PushedFilters`, `Rea
 ```
 
 ## `refunds_by_user`
+
+### Physical Plan Graph (`== Final Plan ==`)
+
+```mermaid
+flowchart TD
+    subgraph U["uncached (344.1 ms)"]
+        U_N12["FileScan parquet\nReadSchema: 2 cols: [event_type, user_id]\nPushedFilters: [IsNotNull(event_type), EqualTo(event_type,refund)]"]
+        U_N11["*(1) ColumnarToRow"]
+        U_N10["*(1) Filter (isnotnull(event_type) AND (event_type = refund))"]
+        U_N9["*(1) Project [user_id]"]
+        U_N8["*(1) HashAggregate(keys=[user_id], functions=[partial_count(1)])"]
+        U_N7["Exchange hashpartitioning(user_id, 8)"]
+        U_N6["ShuffleQueryStage 0"]
+        U_N5["AQEShuffleRead coalesced"]
+        U_N4["*(2) HashAggregate(keys=[user_id], functions=[count(1)])"]
+        U_N3["Exchange rangepartitioning(count DESC, user_id ASC, 8)"]
+        U_N2["ShuffleQueryStage 1"]
+        U_N1["AQEShuffleRead coalesced"]
+        U_N0["*(3) Sort [count DESC, user_id ASC]"]
+        U_N12 --> U_N11
+        U_N11 --> U_N10
+        U_N10 --> U_N9
+        U_N9 --> U_N8
+        U_N8 --> U_N7
+        U_N7 --> U_N6
+        U_N6 --> U_N5
+        U_N5 --> U_N4
+        U_N4 --> U_N3
+        U_N3 --> U_N2
+        U_N2 --> U_N1
+        U_N1 --> U_N0
+    end
+    subgraph C["cached_ram (232.4 ms) / cached_evict (3,344.6 ms) — identical plan"]
+        C_N15["FileScan parquet\nReadSchema: ALL 50 cols (event_id, event_type, ...)\nPushedFilters: [] | DataFilters: []"]
+        C_N14["*(1) ColumnarToRow"]
+        C_N13["InMemoryRelation (CACHE BARRIER)\nMaterializes ALL 50 cols (event_id, event_type, ...)\nStorageLevel(memory, deserialized, 1 replicas)"]
+        C_N12["InMemoryTableScan\nOutput: [event_type, user_id]\nFilters: [isnotnull(event_type), (event_type = refund)]"]
+        C_N11["TableCacheQueryStage 0"]
+        C_N10["*(1) Filter (isnotnull(event_type) AND (event_type = refund))"]
+        C_N9["*(1) Project [user_id]"]
+        C_N8["*(1) HashAggregate(keys=[user_id], functions=[partial_count(1)])"]
+        C_N7["Exchange hashpartitioning(user_id, 8)"]
+        C_N6["ShuffleQueryStage 1"]
+        C_N5["AQEShuffleRead coalesced"]
+        C_N4["*(2) HashAggregate(keys=[user_id], functions=[count(1)])"]
+        C_N3["Exchange rangepartitioning(count DESC, user_id ASC, 8)"]
+        C_N2["ShuffleQueryStage 2"]
+        C_N1["AQEShuffleRead coalesced"]
+        C_N0["*(3) Sort [count DESC, user_id ASC]"]
+        C_N15 --> C_N14
+        C_N14 --> C_N13
+        C_N13 --> C_N12
+        C_N12 --> C_N11
+        C_N11 --> C_N10
+        C_N10 --> C_N9
+        C_N9 --> C_N8
+        C_N8 --> C_N7
+        C_N7 --> C_N6
+        C_N6 --> C_N5
+        C_N5 --> C_N4
+        C_N4 --> C_N3
+        C_N3 --> C_N2
+        C_N2 --> C_N1
+        C_N1 --> C_N0
+    end
+    style U_N12 fill:#e6f4ea,stroke:#1e8e3e,color:#111
+    style C_N15 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N13 fill:#fce8e6,stroke:#d93025,color:#111
+    style C_N12 fill:#fef7e0,stroke:#f9ab00,color:#111
+```
 
 ### Key Plan Lines
 
